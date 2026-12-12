@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+@theme {
+  /* chassis — anodized black panel */
+  --color-chassis: #0a0b0c;
+  --color-panel: #101214;
+  --color-face: #15181b;
+  --color-face-2: #1a1e22;
+  --color-seam: #22262a;
+  --color-seam-2: #2c3237;
+
+  /* silkscreen ink */
+  --color-ink: #d7dbde;
+  --color-ink2: #99a1a8;
+  --color-ink3: #7a828a;
+  --color-ink4: #5d656c;
+
+  /* one accent: signal amber. states: green / red only */
+  --color-amber: #f0a93b;
+  --color-amberlt: #ffc773;
+  --color-amberdk: #b87a1f;
+  --color-ok: #4fd08a;
+  --color-err: #e5484d;
+
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  --ease-machine: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-chassis);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* ── chassis material ─────────────────────────────────────────────── */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("/images/chassis.jpg");
+  background-size: cover;
+  background-position: center;
+  opacity: 0.1;
+  pointer-events: none;
+  z-index: 0;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.014) 0px,
+    rgba(255, 255, 255, 0.014) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+::selection {
+  background: rgba(240, 169, 59, 0.28);
+  color: #fff;
+}
+
+/* ── silkscreen label ─────────────────────────────────────────────── */
+/* Typography only — colour is always supplied by a utility class so the
+   cascade never fights Tailwind's layered text-* tokens. */
+.silk {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ── panel seams ──────────────────────────────────────────────────── */
+.seam {
+  border-color: var(--color-seam);
+}
+
+.inset {
+  background: linear-gradient(180deg, #0d0f11 0%, #101315 100%);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.6), inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+}
+
+/* ── LED ──────────────────────────────────────────────────────────── */
+.led {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  display: inline-block;
+  flex: none;
+}
+.led-on {
+  background: var(--color-ok);
+  box-shadow: 0 0 6px rgba(79, 208, 138, 0.75);
+}
+.led-amber {
+  background: var(--color-amber);
+  box-shadow: 0 0 6px rgba(240, 169, 59, 0.8);
+}
+.led-err {
+  background: var(--color-err);
+  box-shadow: 0 0 6px rgba(229, 72, 77, 0.75);
+}
+.led-off {
+  background: #2a2f34;
+}
+.led-pulse {
+  animation: led-pulse 2s var(--ease-machine) infinite;
+}
+@keyframes led-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+/* ── scrollbars ───────────────────────────────────────────────────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2c3237 transparent;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: #262b30;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #3a4147;
+  background-clip: padding-box;
+}
+
+/* ── motion: machined, never bouncy ───────────────────────────────── */
+.t {
+  transition: all 150ms var(--ease-machine);
+}
+
+.rail-ind {
+  transition: transform 180ms var(--ease-machine), opacity 180ms var(--ease-machine);
+}
+
+.caret::after {
+  content: "▋";
+  color: var(--color-amber);
+  animation: blink 1s steps(2, start) infinite;
+  font-size: 0.85em;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
