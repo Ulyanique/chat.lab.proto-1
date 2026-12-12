@@ -19,6 +19,7 @@ export const EVENT_TYPES = [
   "knowledge.claim.candidate",
   "knowledge.claim.reviewed",
   "learning.feedback.received",
+  "learning.training.consent.changed",
   "learning.dataset.created",
   "learning.training.started",
   "learning.training.completed",

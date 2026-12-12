@@ -16,6 +16,10 @@ Claims retain provenance through foreign keys. Removing a document removes its c
 
 Apply `drizzle/0001_knowledge_claims.sql` after the existing `documents` and `doc_chunks` tables exist. The Drizzle schema contains the matching `knowledgeClaims` definition. This additive migration creates no model-training data and does not change existing documents.
 
+## Personal-data training gate
+
+The Learning screen now has an opt-in control, off by default. Enabling it records a consent timestamp. Dataset building accepts only explicit correction feedback created after that timestamp; ordinary chat history and extracted personal memory are excluded. Turning consent off blocks future dataset builds. This MVP stores dataset metadata only; it does not yet persist training pairs, start a training worker, or modify model weights.
+
 ## Next milestones
 
 - Add an explicit source registry: canonical URL or dump identifier, capture/revision time, language, license, attribution, and ingestion hash.

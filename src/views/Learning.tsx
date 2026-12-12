@@ -50,6 +50,7 @@ export function LearningView() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [trainingConsent, setTrainingConsent] = useState(false);
 
   async function load() {
     const data = await api<{
@@ -58,17 +59,39 @@ export function LearningView() {
       evaluations: Evaluation[];
       feedback: FeedbackRow[];
       counts: Record<string, number>;
+      trainingConsent: boolean;
     }>("/api/learning");
     setStages(data.pipeline);
     setDatasets(data.datasets);
     setEvaluations(data.evaluations);
     setFeedback(data.feedback);
     setCounts(data.counts);
+    setTrainingConsent(data.trainingConsent);
   }
 
   useEffect(() => {
+    // The state updates happen after the API request resolves; this is an async data subscription.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, []);
+
+  async function toggleTrainingConsent() {
+    setBusy("consent");
+    try {
+      const enabled = !trainingConsent;
+      await api("/api/learning", {
+        method: "POST",
+        body: JSON.stringify({ action: "consent", enabled }),
+      });
+      setTrainingConsent(enabled);
+      setNotice(enabled
+        ? "Согласие включено. Для датасета будут рассматриваться только новые явные исправления."
+        : "Согласие отключено. Новые исправления не попадут в будущие датасеты.");
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function action(kind: "dataset" | "evaluate" | "extract") {
     setBusy(kind);
@@ -80,7 +103,9 @@ export function LearningView() {
       const r = res.result;
       setNotice(
         kind === "dataset"
-          ? `Датасет v${r.version} собран: ${r.pairs} пар, качество ${r.quality}`
+          ? typeof r.blocked === "string"
+            ? r.blocked
+            : `Датасет v${r.version} собран: ${r.pairs} пар, качество ${r.quality}`
           : kind === "evaluate"
             ? `Прогон завершён: ${String(r.verdict)}`
             : `Извлечено ${String(r.created)} записей, дубликатов ${String(r.duplicates)}`,
@@ -175,6 +200,19 @@ export function LearningView() {
             {notice}
           </div>
         )}
+
+        <Panel title="Разрешение на обучение" className="mb-4">
+          <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-3xl text-[12px] leading-relaxed text-ink2">
+              По умолчанию выключено. При включении будущие явные исправления могут войти в черновой датасет;
+              история чатов и автоматическая память не используются. Отключение блокирует последующий сбор.
+            </div>
+            <Btn variant={trainingConsent ? "solid" : "ghost"} disabled={busy === "consent"} onClick={() => void toggleTrainingConsent()}>
+              {busy === "consent" && <RefreshCw size={11} className="animate-spin" />}
+              {trainingConsent ? "СОГЛАСИЕ ВКЛЮЧЕНО" : "ВКЛЮЧИТЬ ОБУЧЕНИЕ"}
+            </Btn>
+          </div>
+        </Panel>
 
         <div className="grid gap-4 xl:grid-cols-2">
           {/* datasets */}
