@@ -31,6 +31,7 @@ const NAV: Array<{ id: View; icon: typeof MessageSquare; label: string }> = [
 
 interface Status {
   online: boolean;
+  demoMode: boolean;
   version: string;
   uptimeSec: number;
   primaryModel: { name: string; family: string; quantization: string } | null;
@@ -191,6 +192,11 @@ function Header() {
         <span className="hidden font-mono text-[10px] text-ink4 sm:inline">
           v{status?.version ?? "1.0.0"}
         </span>
+        {status?.demoMode && (
+          <span className="border border-amberdk/50 px-1 py-0.5 font-mono text-[8px] tracking-wider text-amber">
+            DEMO · НЕ ОБУЧАЕТСЯ
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-4">
@@ -208,17 +214,19 @@ function Header() {
   );
 }
 
-function StatusStrip() {
-  const { status } = useStatus(2500);
-  const generating = useCore((s) => s.generating);
-  const t = status?.telemetry;
-
-  const Cell = ({ label, children }: { label: string; children: ReactNode }) => (
+function StatusCell({ label, children }: { label: string; children: ReactNode }) {
+  return (
     <div className="flex shrink-0 items-baseline gap-1.5 border-r border-seam px-3">
       <Silk>{label}</Silk>
       <span className="font-mono text-[10.5px] tabular-nums text-ink">{children}</span>
     </div>
   );
+}
+
+function StatusStrip() {
+  const { status } = useStatus(2500);
+  const generating = useCore((s) => s.generating);
+  const t = status?.telemetry;
 
   return (
     <footer className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t border-seam bg-[#0c0e10]">
@@ -229,28 +237,28 @@ function StatusStrip() {
         </span>
       </div>
 
-      <Cell label="MODEL">
+      <StatusCell label="MODEL">
         <span className="max-w-[190px] truncate">
           {status?.primaryModel?.name ?? "не загружена"}
         </span>
-      </Cell>
-      <Cell label="MEMORY">
+      </StatusCell>
+      <StatusCell label="MEMORY">
         <span className="text-ok">ON</span> · {status?.counts.memory ?? 0}
-      </Cell>
-      <Cell label="GPU">
+      </StatusCell>
+      <StatusCell label="GPU">
         <span className={t && t.gpuPct > 5 ? "text-ok" : "text-ink3"}>
           {t && t.gpuPct > 5 ? "ACTIVE" : "IDLE"}
         </span>{" "}
         {t ? Math.round(t.gpuPct) : 0}%
-      </Cell>
-      <Cell label="VRAM">
+      </StatusCell>
+      <StatusCell label="VRAM">
         {t ? (t.vramUsedMb / 1024).toFixed(1) : 0}/
         {t ? (t.vramTotalMb / 1024).toFixed(1) : 0} GB
-      </Cell>
-      <Cell label="QUEUE">{status?.counts.tasks ?? 0}</Cell>
-      <Cell label="TOK/S">
+      </StatusCell>
+      <StatusCell label="QUEUE">{status?.counts.tasks ?? 0}</StatusCell>
+      <StatusCell label="TOK/S">
         {t ? t.tokPerSec.toFixed(1) : "0.0"}
-      </Cell>
+      </StatusCell>
 
       <div className="ml-auto flex shrink-0 items-center gap-3 border-l border-seam px-3">
         <span className="font-mono text-[10px] text-ink4">

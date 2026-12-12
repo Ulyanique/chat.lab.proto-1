@@ -142,6 +142,24 @@ export const docChunks = pgTable("doc_chunks", {
   tokens: integer("tokens").notNull().default(0),
 });
 
+/** Source-grounded candidate facts. Claims remain reviewable and traceable. */
+export const knowledgeClaims = pgTable("knowledge_claims", {
+  id: id(),
+  subject: text("subject").notNull(),
+  predicate: text("predicate").notNull(),
+  object: text("object").notNull(),
+  documentId: text("document_id")
+    .notNull()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  chunkId: text("chunk_id")
+    .notNull()
+    .references(() => docChunks.id, { onDelete: "cascade" }),
+  evidence: text("evidence").notNull(),
+  confidence: real("confidence").notNull().default(0.5),
+  status: text("status").notNull().default("candidate"), // candidate | verified | rejected
+  createdAt: now(),
+});
+
 /* ── LEARNING ─────────────────────────────────────────────────────── */
 
 export const feedback = pgTable("feedback", {

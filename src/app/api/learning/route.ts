@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { datasets, evaluations, feedback, memoryRecords } from "@/db/schema";
+import { datasets, evaluations, feedback, memoryRecords, settings } from "@/db/schema";
 import { ensureSeeded } from "@/lib/bootstrap";
 import { emit } from "@/lib/events";
 import { buildDataset, pipelineStatus, runEvaluation, extractFromConversation } from "@/lib/learn";
@@ -10,12 +10,13 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   await ensureSeeded();
-  const [counts, ds, evals, fb, mem] = await Promise.all([
+  const [counts, ds, evals, fb, mem, preference] = await Promise.all([
     pipelineStatus(),
     db.select().from(datasets).orderBy(desc(datasets.version)).limit(20),
     db.select().from(evaluations).orderBy(desc(evaluations.createdAt)).limit(10),
     db.select().from(feedback).orderBy(desc(feedback.createdAt)).limit(50),
     db.select({ type: memoryRecords.type, n: sql<number>`count(*)::int` }).from(memoryRecords).groupBy(memoryRecords.type),
+    db.select().from(settings).where(eq(settings.key, "learning.trainingConsent")),
   ]);
 
   return NextResponse.json({
@@ -28,6 +29,7 @@ export async function GET() {
       { id: "finetune", label: "Fine-tuning Pipeline", status: "paused", detail: "ждёт ресурсы GPU — ручной запуск", progress: 0.12 },
     ],
     counts,
+    trainingConsent: preference[0]?.value === true,
     memoryByType: mem,
     datasets: ds.map((d) => ({
       id: d.id,
@@ -64,6 +66,27 @@ export async function POST(req: Request) {
   await ensureSeeded();
   const body = await req.json().catch(() => ({}));
   const action = String(body.action ?? "");
+
+  if (action === "consent") {
+    if (typeof body.enabled !== "boolean") {
+      return NextResponse.json({ error: "enabled must be boolean" }, { status: 400 });
+    }
+    const enabled = body.enabled;
+    const enabledAt = enabled ? new Date().toISOString() : "";
+    await db.insert(settings).values([
+      { key: "learning.trainingConsent", value: enabled },
+      { key: "learning.trainingConsentSince", value: enabledAt },
+    ]).onConflictDoUpdate({
+      target: settings.key,
+      set: { value: sql`excluded.value` },
+    });
+    await emit(
+      "learning.training.consent.changed",
+      { enabled, enabledAt },
+      { source: "learning-settings" },
+    );
+    return NextResponse.json({ trainingConsent: enabled, enabledAt });
+  }
 
   if (action === "dataset") {
     const result = await buildDataset();

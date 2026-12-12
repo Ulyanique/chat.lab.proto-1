@@ -3,7 +3,7 @@
  * building and evaluation. Runs in the background (Memory / Learning Worker),
  * never inline with a user request.
  */
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   datasets,
@@ -129,34 +129,29 @@ export async function extractFromConversation(conversationId: string) {
   return { created: created.length, duplicates, blocked: blockedCount };
 }
 
-/** Dataset Builder — pairs from memory + corrections, deduped, split, versioned. */
+/** Build a draft only from explicit corrections submitted after opt-in. */
 export async function buildDataset() {
+  const preferences = await db
+    .select()
+    .from(settings)
+    .where(inArray(settings.key, ["learning.trainingConsent", "learning.trainingConsentSince"]));
+  const consent = preferences.find((p) => p.key === "learning.trainingConsent")?.value === true;
+  const sinceValue = preferences.find((p) => p.key === "learning.trainingConsentSince")?.value;
+  const since = typeof sinceValue === "string" ? new Date(sinceValue) : null;
+  if (!consent || !since || Number.isNaN(since.getTime())) {
+    return { blocked: "Обучение выключено: сначала включите явное согласие в разделе Learning." };
+  }
+
   const corrections = await db
     .select()
     .from(feedback)
-    .where(eq(feedback.kind, "correction"))
+    .where(and(eq(feedback.kind, "correction"), gte(feedback.createdAt, since)))
     .orderBy(desc(feedback.createdAt))
-    .limit(500);
-
-  const memories = await db
-    .select()
-    .from(memoryRecords)
-    .orderBy(desc(memoryRecords.importance))
     .limit(500);
 
   const seen = new Set<string>();
   const pairs: Array<{ q: string; a: string }> = [];
   let dedupRemoved = 0;
-
-  for (const m of memories) {
-    const key = tokenize(m.content).slice(0, 8).join("|");
-    if (seen.has(key)) {
-      dedupRemoved++;
-      continue;
-    }
-    seen.add(key);
-    pairs.push({ q: `Извлеки полезный факт: ${m.tags.join(", ")}`, a: m.content });
-  }
 
   for (const c of corrections) {
     const key = tokenize(c.correction ?? "").slice(0, 8).join("|");

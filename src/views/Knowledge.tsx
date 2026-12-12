@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileUp, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Check, FileUp, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { WorkArea, useStatus } from "@/components/Shell";
 import { Btn, Chip, Led, Panel, Silk } from "@/components/ui";
 import { api, timeAgo } from "@/lib/api";
@@ -27,12 +27,27 @@ interface Hit {
   tokens: number;
   score: number;
 }
+interface Claim {
+  id: string;
+  subject: string;
+  predicate: string;
+  object: string;
+  evidence: string;
+  confidence: number;
+  status: "candidate" | "verified" | "rejected";
+  documentId: string;
+  documentTitle: string;
+  chunkId: string;
+  ordinal: number;
+}
 
 export function KnowledgeView() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [totals, setTotals] = useState({ documents: 0, chunks: 0 });
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [mode, setMode] = useState("browse");
   const [importing, setImporting] = useState(false);
   const [fileName, setFileName] = useState("");
@@ -41,11 +56,13 @@ export function KnowledgeView() {
   const { status } = useStatus(5000);
 
   const load = useCallback(async () => {
-    const data = await api<{ documents: Doc[]; totals: { documents: number; chunks: number } }>(
-      "/api/knowledge",
-    );
+    const [data, graph] = await Promise.all([
+      api<{ documents: Doc[]; totals: { documents: number; chunks: number } }>("/api/knowledge"),
+      api<{ claims: Claim[] }>("/api/knowledge/claims"),
+    ]);
     setDocs(data.documents);
     setTotals(data.totals);
+    setClaims(graph.claims);
   }, []);
 
   useEffect(() => {
@@ -87,6 +104,21 @@ export function KnowledgeView() {
     await api(`/api/knowledge/${id}`, { method: "DELETE" });
     await load();
     await search();
+  }
+
+  async function reviewClaim(id: string, nextStatus: "verified" | "rejected") {
+    setReviewing(id);
+    try {
+      await api(`/api/knowledge/claims/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await load();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Не удалось обновить утверждение");
+    } finally {
+      setReviewing(null);
+    }
   }
 
   const rail = (
@@ -227,6 +259,50 @@ export function KnowledgeView() {
                   </div>
                 ))}
               </div>
+            </Panel>
+
+            <Panel
+              title="Knowledge graph · claims"
+              className="mt-4"
+              right={<span className="font-mono text-[10px] text-ink4">{claims.length} утверждений</span>}
+            >
+              {claims.length === 0 ? (
+                <div className="p-4 text-[11px] leading-relaxed text-ink4">
+                  Граф пока пуст. Кандидаты фактов будут привязаны к точным выдержкам источников;
+                  автоматическое извлечение ещё не подключено.
+                </div>
+              ) : (
+                <ul className="divide-y divide-seam/60">
+                  {claims.map((claim) => (
+                    <li key={claim.id} className="space-y-2 p-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Chip tone={claim.status === "verified" ? "ok" : claim.status === "rejected" ? "err" : "amber"}>
+                          {claim.status.toUpperCase()}
+                        </Chip>
+                        <span className="font-mono text-[9.5px] text-ink4">
+                          {claim.documentTitle} · фрагмент {claim.ordinal} · {(claim.confidence * 100).toFixed(0)}%
+                        </span>
+                      </div>
+                      <div className="text-[12px] leading-relaxed text-ink">
+                        <strong>{claim.subject}</strong> <span className="text-amber">{claim.predicate}</span> <strong>{claim.object}</strong>
+                      </div>
+                      <blockquote className="border-l-2 border-seam pl-2.5 text-[11px] leading-relaxed text-ink3">
+                        {claim.evidence}
+                      </blockquote>
+                      {claim.status === "candidate" && (
+                        <div className="flex gap-1.5">
+                          <Btn disabled={reviewing === claim.id} onClick={() => void reviewClaim(claim.id, "verified")}>
+                            <Check size={11} /> Проверить
+                          </Btn>
+                          <Btn disabled={reviewing === claim.id} onClick={() => void reviewClaim(claim.id, "rejected")}>
+                            <X size={11} /> Отклонить
+                          </Btn>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Panel>
           </div>
 

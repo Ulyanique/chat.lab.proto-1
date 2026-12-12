@@ -4,7 +4,7 @@
  * and perturbed on a time base so meters settle rather than jump.
  */
 import { desc, eq, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, isDemoMode } from "@/db";
 import {
   conversations,
   docChunks,
@@ -84,6 +84,7 @@ function clamp(v: number, lo: number, hi: number) {
 
 export interface SystemStatus {
   online: boolean;
+  demoMode: boolean;
   version: string;
   uptimeSec: number;
   telemetry: Telemetry;
@@ -152,6 +153,7 @@ export async function readStatus(): Promise<SystemStatus> {
 
   return {
     online: true,
+    demoMode: isDemoMode,
     version: "1.0.0",
     uptimeSec: Math.floor((Date.now() - BOOT) / 1000),
     telemetry,
