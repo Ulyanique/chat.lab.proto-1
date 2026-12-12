@@ -16,6 +16,8 @@ export const EVENT_TYPES = [
   "memory.record.updated",
   "knowledge.document.imported",
   "knowledge.index.completed",
+  "knowledge.claim.candidate",
+  "knowledge.claim.reviewed",
   "learning.feedback.received",
   "learning.dataset.created",
   "learning.training.started",
