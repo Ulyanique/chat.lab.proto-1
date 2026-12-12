@@ -6,9 +6,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
     "highlight.js": "^11.12.0",

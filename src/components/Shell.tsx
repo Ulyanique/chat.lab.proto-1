@@ -31,6 +31,7 @@ const NAV: Array<{ id: View; icon: typeof MessageSquare; label: string }> = [
 
 interface Status {
   online: boolean;
+  demoMode: boolean;
   version: string;
   uptimeSec: number;
   primaryModel: { name: string; family: string; quantization: string } | null;
@@ -191,6 +192,11 @@ function Header() {
         <span className="hidden font-mono text-[10px] text-ink4 sm:inline">
           v{status?.version ?? "1.0.0"}
         </span>
+        {status?.demoMode && (
+          <span className="border border-amberdk/50 px-1 py-0.5 font-mono text-[8px] tracking-wider text-amber">
+            DEMO · НЕ ОБУЧАЕТСЯ
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-4">

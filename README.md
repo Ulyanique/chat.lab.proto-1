@@ -4,15 +4,14 @@
 
 ## Быстрый старт
 
-Требования: Node.js 20.9+ и PostgreSQL.
+Требования: Node.js 20.9+. PostgreSQL не обязателен для локального preview: без `DATABASE_URL` приложение использует встроенный временный PGlite в памяти. Данные demo-режима сбрасываются при перезапуске; для долговременного хранения задайте `DATABASE_URL`.
 
 ```sh
 npm install
-export DATABASE_URL='postgresql://user:password@localhost:5432/chatlab'
 npm run dev
 ```
 
-Откройте http://localhost:3000. При первом запросе приложение пытается заполнить пустую базу начальными данными. Проверка доступности PostgreSQL: `GET /api/health`.
+Откройте http://localhost:3000. При первом запуске встроенная база мигрируется и заполняется демонстрационными данными. Чтобы использовать PostgreSQL, задайте `DATABASE_URL` и примените миграции командой `npm run db:migrate` до запуска приложения. Проверка соединения: `GET /api/health`.
 
 Для production-сборки используйте `npm run build`, затем `npm start`. Проверьте типы и стиль кода командами `npm run typecheck` и `npm run lint`.
 
